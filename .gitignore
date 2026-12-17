@@ -1,0 +1,51 @@
+# Unity-generated caches and local settings
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emory[Cc]aptures/
+/[Rr]ecordings/
+
+# Build outputs
+/[Bb]uild/
+/[Bb]uilds/
+/ExportedObj/
+/*_BackUpThisFolder_ButDontShipItWithYourGame/
+/*_BurstDebugInformation_DoNotShip/
+*.apk
+*.aab
+*.obb
+*.app
+
+# IDE-generated files and local editor preferences
+/.vscode/
+/.vs/
+/.idea/
+/.gradle/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.DotSettings.user
+*.pdb
+*.mdb
+
+# OS files and temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+*.orig
+mono_crash.*
+sysinfo.txt
+
+# Unity crash recovery and exported packages
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+*.unitypackage
+*.unitypackage.meta
