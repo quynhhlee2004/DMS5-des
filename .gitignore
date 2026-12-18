@@ -49,3 +49,6 @@ sysinfo.txt
 /[Aa]ssets/_Recovery.meta
 *.unitypackage
 *.unitypackage.meta
+
+# MediaPipe v0.16.3 is downloaded separately during project setup
+/ThirdParty/com.github.homuler.mediapipe-0.16.3.tgz
