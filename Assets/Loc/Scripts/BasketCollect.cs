@@ -36,7 +36,16 @@ public class BasketCollect : MonoBehaviour
         else if (other.CompareTag("Bomb"))
         {
             score -= bombPenalty;
+
+            BasketDamageEffect damageEffect =
+        GetComponent<BasketDamageEffect>();
+
+    if (damageEffect != null)
+    {
+        damageEffect.TakeDamage();
+    }
         }
+        
         else
         {
             return;
