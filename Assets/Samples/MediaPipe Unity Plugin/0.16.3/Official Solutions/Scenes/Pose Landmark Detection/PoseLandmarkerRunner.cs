@@ -168,6 +168,7 @@ private void OnPoseLandmarkDetectionOutput(
     Image image,
     long timestamp)
 {
+    result = ProcessPoseResult(result, timestamp);
     _poseLandmarkerResultAnnotationController.DrawLater(result);
 
     if (timestamp - _lastPoseLog >= 100)
@@ -176,8 +177,9 @@ private void OnPoseLandmarkDetectionOutput(
 
         if (result.poseLandmarks != null)
         {
-            foreach (var pose in result.poseLandmarks)
+            for (int poseIndex = 0; poseIndex < result.poseLandmarks.Count; poseIndex++)
             {
+                var pose = result.poseLandmarks[poseIndex];
                 var lm = pose.landmarks;
 
                 if (lm == null || lm.Count < 33)
@@ -185,7 +187,7 @@ private void OnPoseLandmarkDetectionOutput(
 
                 float hipX = (lm[23].x + lm[24].x) / 2f;
 
-                string player = hipX < 0.5f
+                string player = GetPlayerId(poseIndex, hipX) == 1
                     ? "P1"
                     : "P2";
 
@@ -417,13 +419,14 @@ string poseName = isTreePose
 
  // SHOW CORRECT ABOVE PLAYER'S HEAD
 
-int playerId = hipX < 0.5f ? 1 : 2;
+int playerId = GetPlayerId(poseIndex, hipX);
 
 bool isCorrect =
+    IsPoseFeedbackValid(poseIndex) && (
     isTPose ||
     isYPose ||
     isLungePose ||
-    isTreePose;
+    isTreePose);
 
 PoseCorrectFollower.Report(
     playerId,
@@ -441,6 +444,11 @@ PoseCorrectFollower.Report(
 
     DisposeAllMasks(result);
 }
+
+// The sample keeps its original behavior unless a scene-specific runner overrides these hooks.
+protected virtual PoseLandmarkerResult ProcessPoseResult(PoseLandmarkerResult result, long timestamp) => result;
+protected virtual int GetPlayerId(int poseIndex, float hipX) => hipX < 0.5f ? 1 : 2;
+protected virtual bool IsPoseFeedbackValid(int poseIndex) => true;
 
 private float JointAngle(
     float ax, float ay,
