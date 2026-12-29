@@ -15,6 +15,10 @@ namespace DMS5.Tho
     {
         private Coroutine captureLogCoroutine;
 
+        private const string PreferredCameraKey = "DMS5.Tho.PreferredWebcam";
+        private WebCamSource observedWebcam;
+        private string observedWebcamName;
+
         [Header("One Euro Filter")]
         [SerializeField, Min(0.01f)] private float minCutoff = 1.2f;
         [SerializeField, Min(0f)] private float speedCoefficient = 5f;
@@ -111,6 +115,10 @@ namespace DMS5.Tho
         private readonly int[] outputPlayerIds = new int[2];
         private readonly bool[] outputScoringValid = new bool[2];
         private long lastResultTimestamp = -1;
+        private long lastResultWallTicks;
+        public float LastResultAgeSeconds => lastResultWallTicks == 0 ? float.PositiveInfinity :
+            (float)((System.Diagnostics.Stopwatch.GetTimestamp() - lastResultWallTicks) /
+                (double)System.Diagnostics.Stopwatch.Frequency);
         private int outputCount;
 
         /// <summary>Returns a snapshot for accuracy checks; player is 1 or 2, coordinates match MediaPipe input.</summary>
@@ -122,7 +130,9 @@ namespace DMS5.Tho
             {
                 var track = tracks[player - 1];
                 // Keep the identity during loss, but never hand a stale pose to scoring code.
-                if (track.lastSeenTimestamp != lastResultTimestamp) return false;
+                if (track.lastSeenTimestamp != lastResultTimestamp ||
+                    (System.Diagnostics.Stopwatch.GetTimestamp() - lastResultWallTicks) >
+                    System.Diagnostics.Stopwatch.Frequency * 0.35) return false;
                 landmarks = (SmoothedLandmark[])track.output.Clone();
                 return true;
             }
@@ -146,9 +156,76 @@ namespace DMS5.Tho
 
         public override void Play()
         {
+            if (ImageSourceProvider.ImageSource is WebCamSource selectedWebcam)
+            {
+                // The settings dialog selects a source while the runner is paused, then calls
+                // Play immediately on close. Remember that choice before restoring anything.
+                if (selectedWebcam == observedWebcam &&
+                    !string.IsNullOrEmpty(selectedWebcam.sourceName) &&
+                    !string.Equals(selectedWebcam.sourceName, observedWebcamName, StringComparison.Ordinal))
+                    RememberCamera(selectedWebcam.sourceName);
+                else if (selectedWebcam != observedWebcam)
+                    RestoreCamera(selectedWebcam);
+                observedWebcam = selectedWebcam;
+                observedWebcamName = selectedWebcam.sourceName;
+            }
             base.Play();
             if (ImageSourceProvider.ImageSource is WebCamSource webCamSource)
                 captureLogCoroutine = StartCoroutine(LogWebCamCapture(webCamSource));
+        }
+
+        private void Update()
+        {
+            if (!(ImageSourceProvider.ImageSource is WebCamSource current))
+            {
+                observedWebcam = null;
+                observedWebcamName = null;
+                return;
+            }
+            if (current != observedWebcam)
+            {
+                observedWebcam = current;
+                observedWebcamName = current.sourceName;
+                return;
+            }
+            string selected = current.sourceName;
+            if (string.IsNullOrEmpty(selected) ||
+                string.Equals(selected, observedWebcamName, StringComparison.Ordinal)) return;
+            if (isPaused || !string.IsNullOrEmpty(observedWebcamName) ||
+                !PlayerPrefs.HasKey(PreferredCameraKey))
+                RememberCamera(selected);
+            observedWebcamName = selected;
+        }
+
+        private static void RememberCamera(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            PlayerPrefs.SetString(PreferredCameraKey, name);
+            PlayerPrefs.Save();
+            Debug.Log($"[Thọ webcam] Saved local camera preference: {name}.");
+        }
+
+        private static void RestoreCamera(WebCamSource source)
+        {
+            string saved = PlayerPrefs.GetString(PreferredCameraKey, "");
+            if (string.IsNullOrEmpty(saved)) return;
+            string[] names = source.sourceCandidateNames;
+            int index = names == null ? -1 : Array.FindIndex(names, name =>
+                string.Equals(name, saved, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                Debug.LogWarning($"[Thọ webcam] Saved camera is unavailable; use Image Source Settings to select an available device.");
+                return;
+            }
+            source.SelectSource(index);
+            Debug.Log($"[Thọ webcam] Restored local camera preference: {saved}.");
+        }
+
+        [ContextMenu("Clear saved Thọ camera preference")]
+        private void ClearSavedCameraPreference()
+        {
+            PlayerPrefs.DeleteKey(PreferredCameraKey);
+            PlayerPrefs.Save();
         }
 
         private IEnumerator LogWebCamCapture(WebCamSource source)
@@ -182,6 +259,7 @@ namespace DMS5.Tho
             {
                 foreach (var track in tracks) track.Reset();
                 lastResultTimestamp = -1;
+                lastResultWallTicks = 0;
                 outputCount = 0;
             }
         }
@@ -202,6 +280,7 @@ namespace DMS5.Tho
                     foreach (var track in tracks) track.Reset();
                 }
                 lastResultTimestamp = timestamp;
+                lastResultWallTicks = System.Diagnostics.Stopwatch.GetTimestamp();
                 outputCount = 0;
                 if (result.poseLandmarks == null) return result;
 
